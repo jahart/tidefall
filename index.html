@@ -83,13 +83,61 @@ tr:first-child td{border-top:0}
 @media(prefers-reduced-motion:reduce){.f,.share i{transition:none}}
 body{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 [hidden]{display:none!important}
+.phone{display:none}
+/* Phones: the map and the action panel share one screen; stats scroll below. */
+@media (max-width:600px) and (orientation:portrait),(orientation:landscape) and (max-height:500px){
+  .phone{display:block}
+  body{--ph:150px;--sl:max(8px,env(safe-area-inset-left,0px));--sr:max(8px,env(safe-area-inset-right,0px));--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);-webkit-tap-highlight-color:transparent}
+  .band{padding:0 var(--sr) 0 var(--sl)}
+  header{position:relative;z-index:3;height:40px;margin:0;flex-wrap:nowrap;align-items:center;gap:8px}
+  h1{font-size:22px;margin-right:auto}
+  h1 small{display:none}
+  header>.phone{min-height:34px;font-size:14px}
+  .ctl{display:none;position:absolute;top:40px;right:0;width:220px;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+  header.open .ctl{display:grid}
+  .ctl>*{min-height:44px}
+  .wrap{display:block}
+  .board{height:calc(100svh - var(--st) - var(--sb) - 40px - var(--ph) - 8px);min-height:180px}
+  .board svg{height:calc(100% - 16px);margin-top:16px}
+  #hover{position:absolute;z-index:1;left:calc(var(--sl) + 8px);right:calc(var(--sr) + 8px);top:calc(var(--st) + 42px);min-height:0;padding:0;font-size:11px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .side{display:grid;grid-template-columns:minmax(0,1fr);padding:12px 0 calc(var(--ph) + var(--sb) + 12px)}
+  #turn{position:fixed;z-index:2;left:0;right:0;bottom:0;height:calc(var(--ph) + var(--sb));padding:8px var(--sr) calc(8px + var(--sb)) var(--sl);border-width:1px 0 0;border-radius:14px 14px 0 0;overflow:auto;display:grid;gap:5px 10px;align-items:center;grid-template:"share share" auto "who steps" 24px "msg msg" 1fr "acts acts" auto/auto minmax(0,1fr)}
+  #turn .share{grid-area:share;height:5px;margin:0}
+  #turn .who{grid-area:who;font-size:17px;margin:0;white-space:nowrap}
+  #turn .steps{grid-area:steps;margin:0;gap:4px}
+  #turn .steps span{font-size:12px;padding:2px 0}
+  #turn .msg{grid-area:msg;margin:0;font-size:13.5px;line-height:1.3}
+  #turn .acts{grid-area:acts;gap:6px;min-height:42px}
+  #turn .acts button{min-height:42px;padding:0 9px;font-size:14px}
+  #turn .rng{flex:1 1 84px!important;margin:0;gap:6px}
+  #turn .dice{grid-area:steps;margin:0;min-height:0;gap:3px;flex-wrap:nowrap;justify-content:flex-end;white-space:nowrap}
+  #turn:has(.dice) .steps{display:none}
+  #turn .die{width:22px;height:22px;border-radius:5px;padding:3px}
+  #turn .die i{width:4px;height:4px}
+  #turn .vs{font-size:12px;padding:0 2px}
+  #turn .hint{display:none}
+}
+@media (orientation:landscape) and (max-height:500px){
+  body{--pw:248px}
+  .band{padding-right:calc(var(--pw) + var(--sr) + 8px)}
+  .board{height:calc(100svh - var(--st) - var(--sb) - 48px)}
+  #hover{right:calc(var(--pw) + var(--sr) + 16px)}
+  .side{padding-bottom:calc(var(--sb) + 12px)}
+  #turn{left:auto;top:0;height:auto;width:calc(var(--pw) + var(--sr));padding:calc(12px + var(--st)) var(--sr) calc(12px + var(--sb)) 12px;border-width:0 0 0 1px;border-radius:0;gap:10px;grid-template:"share" auto "who" auto "steps" auto "msg" auto "dice" 1fr "acts" auto/minmax(0,1fr)}
+  #turn .dice{grid-area:dice;justify-content:flex-start;align-self:start}
+  #turn:has(.dice) .steps{display:flex}
+  #turn .rng{flex-basis:100%!important}
+}
 </style>
+
 </head>
 <body>
 <div class="band">
 <header>
   <h1>Tidefall<small>Six isles, rival fleets. Hold an entire isle for bonus troops, sink every rival to win.</small></h1>
-  <div class="ctl">
+  <button id="stats" class="phone">Stats</button>
+  <button id="menu" class="phone" aria-expanded="false" aria-controls="ctl">Menu</button>
+  <div class="ctl" id="ctl">
     <select id="mode" aria-label="Mode"><option value="play">You play</option><option value="watch">Watch AIs</option></select>
     <select id="opp" aria-label="AI players"><option value="2">2 AI players</option><option value="3">3 AI players</option></select>
     <select id="speed" aria-label="AI speed"><option value="slow">Slow</option><option value="normal" selected>Normal</option><option value="fast">Fast</option></select>
@@ -164,18 +212,30 @@ function buildMap(seed){
 function corner(x,y,i,s=HS){const a=Math.PI/180*(60*i-30);return(x+s*Math.cos(a)).toFixed(1)+','+(y+s*Math.sin(a)).toFixed(1)}
 function hexD(x,y,s=HS){let d='';for(let i=0;i<6;i++)d+=(i?'L':'M')+corner(x,y,i,s);return d+'Z'}
 
+/* On phones: crop spare sea, and stand the map upright when that makes it larger. */
+const PHONE=matchMedia('(max-width:600px) and (orientation:portrait),(orientation:landscape) and (max-height:500px)');
+let view=null;
+function pickView(){
+  if(!PHONE.matches)return{k:'wide',rot:false};
+  const L=M.cells.filter(c=>c.t>=0),xs=L.map(c=>c.x),ys=L.map(c=>c.y),pad=HS+8;
+  const x=Math.min(...xs)-pad,y=Math.min(...ys)-pad,w=Math.max(...xs)+pad-x,h=Math.max(...ys)+pad-y;
+  const b=$('#board'),bw=b.clientWidth,bh=b.clientHeight-16,rot=Math.min(bw/h,bh/w)>Math.min(bw/w,bh/h);
+  return{k:rot?'tall':'crop',rot,x,y,w,h};
+}
 function drawMap(){
+  view=pickView();const rot=view.rot,phone=view.k!=='wide',[sx,sy]=rot?[4,-2]:[2,4];
   const{cells,terr,lanes,at,W,H}=M;let water='',shadow='',inner='',coast='';const ol=terr.map(()=>''),fills=terr.map(()=>'');
   for(const x of cells){
     if(x.t<0){water+=hexD(x.x,x.y,HS-1.5);continue}
-    shadow+=hexD(x.x+2,x.y+4,HS+.5);fills[x.t]+=hexD(x.x,x.y,HS+.4);
+    shadow+=hexD(x.x+sx,x.y+sy,HS+.5);fills[x.t]+=hexD(x.x,x.y,HS+.4);
     nb(x.c,x.r).forEach(([c,r],k)=>{const y=at(c,r),seg='M'+corner(x.x,x.y,k)+'L'+corner(x.x,x.y,(k+1)%6);
       if(!y||y.t<0){coast+=seg;ol[x.t]+=seg}else if(y.t!==x.t){ol[x.t]+=seg;if(x.t<y.t)inner+=seg}});
   }
   const lane=lanes.map(([a,b])=>{const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=b.y-a.y,dy=a.x-b.x,l=Math.hypot(dx,dy)||1;return`M${a.x},${a.y}Q${mx+dx/l*14},${my+dy/l*14} ${b.x},${b.y}`}).join('');
-  $('#map').setAttribute('viewBox',`0 0 ${W.toFixed(0)} ${H.toFixed(0)}`);
+  $('#map').setAttribute('viewBox',(phone?rot?[H-view.y-view.h,view.x,view.h,view.w]:[view.x,view.y,view.w,view.h]:[0,0,W,H]).map(v=>v.toFixed(0)).join(' '));
   $('#map').innerHTML=`<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e4566"/><stop offset="1" stop-color="#082e46"/></linearGradient></defs>
-  <rect width="100%" height="100%" fill="url(#sg)"/>
+  ${phone?`<rect x="${-W}" y="${-W}" width="${W*3}" height="${W*3}" fill="#0b3a56"/>`:`<rect width="100%" height="100%" fill="url(#sg)"/>`}
+  <g${rot?` transform="translate(${H} 0) rotate(90)"`:''}>
   <path d="${water}" fill="none" stroke="rgba(255,255,255,.05)"/>
   <path d="${lane}" fill="none" stroke="rgba(234,244,248,.55)" stroke-width="2.2" stroke-dasharray="5 5" stroke-linecap="round"/>
   <path d="${shadow}" fill="rgba(0,12,24,.4)"/>
@@ -183,7 +243,7 @@ function drawMap(){
   <path d="${inner}" fill="none" stroke="rgba(7,28,43,.55)" stroke-width="1.4" pointer-events="none"/>
   <path d="${coast}" fill="none" stroke="#e8f6ff" stroke-width="2.4" stroke-linecap="round" pointer-events="none"/>
   ${ol.map((d,i)=>`<path class="ol" id="ol${i}" d="${d}" stroke-linecap="round"/>`).join('')}
-  ${terr.map((t,i)=>`<g class="lb" transform="translate(${t.lx},${t.ly})"><circle id="lc${i}" r="10"/><text id="lt${i}"></text></g>`).join('')}`;
+  ${terr.map((t,i)=>`<g class="lb" transform="translate(${t.lx},${t.ly})${rot?' rotate(-90)':''}"><circle id="lc${i}" r="${phone?12.5:10}"/><text id="lt${i}"${phone?' style="font-size:15px"':''}></text></g>`).join('')}</g>`;
 }
 
 /* ---------- rules ---------- */
@@ -327,7 +387,7 @@ function render(){
   else if(S.phase==='reinforce'){m=`Place <b>${S.pool}</b> troops. Tap your territory to add one.`;b=(S.sel>=0?`<button data-act="rest">All on ${tn(S.sel)}</button>`:'')+`<button data-act="auto">Auto-place</button>`}
   else if(S.move){m=`You took <b>${tn(S.move.d)}</b>. Move troops in:`;b=`<div class="rng" style="flex-basis:100%"><input id="amt" type="range" min="${S.move.min}" max="${S.move.max}" value="${S.amt}"><b id="amtV">${S.amt}</b></div><button class="go" data-act="moveIn">Move in</button>`}
   else if(S.phase==='attack'){
-    if(S.sel<0)m='Pick your territory with 2 or more troops, then an enemy beside it. Dashed lines are sea lanes.';
+    if(S.sel<0)m='Pick your territory (2+ troops), then an enemy beside it. Dashed lines are sea lanes.';
     else if(S.tgt<0)m=`Attacking from <b>${tn(S.sel)}</b> (${S.troops[S.sel]}). Pick a dashed neighbour.`;
     else{m=`<b>${tn(S.sel)}</b> ${S.troops[S.sel]} against <b>${tn(S.tgt)}</b> ${S.troops[S.tgt]}`;b=`<button class="go" data-act="roll">Roll</button><button data-act="blitz">Blitz</button><button data-act="cancel">Cancel</button>`}
     b+=`<button data-act="endAtk">End attacks</button>`}
@@ -347,11 +407,17 @@ function render(){
 }
 
 /* ---------- wiring ---------- */
-$('#map').addEventListener('click',e=>{const f=e.target.closest('[data-t]');if(f)clickT(+f.dataset.t,e.shiftKey)});
-$('#map').addEventListener('pointermove',e=>{const f=e.target.closest('[data-t]');if(!f)return;const t=+f.dataset.t,g=M.regions[M.terr[t].region];$('#hover').textContent=`${tn(t)}, on ${g.name} (+${g.bonus} if held). ${P()[S.owner[t]].name==='You'?'Yours':'Held by '+P()[S.owner[t]].name}, ${S.troops[t]} troops.`});
+$('#map').addEventListener('click',e=>{const f=e.target.closest('[data-t]');if(f){clickT(+f.dataset.t,e.shiftKey);tell(e)}});
+function tell(e){const f=e.target.closest('[data-t]');if(!f)return;const t=+f.dataset.t,g=M.regions[M.terr[t].region];$('#hover').textContent=`${tn(t)}, on ${g.name} (+${g.bonus} if held). ${P()[S.owner[t]].name==='You'?'Yours':'Held by '+P()[S.owner[t]].name}, ${S.troops[t]} troops.`}
+$('#map').addEventListener('pointermove',tell);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(b.dataset.act)});
 document.addEventListener('input',e=>{if(e.target.id==='amt'){S.amt=+e.target.value;$('#amtV').textContent=S.amt}});
 $('#new').onclick=newGame;
+const menu=o=>{$('header').classList.toggle('open',o);$('#menu').setAttribute('aria-expanded',o)};
+$('#menu').onclick=()=>menu(!$('header').classList.contains('open'));
+document.addEventListener('click',e=>{if(!e.target.closest('#menu,.ctl')||e.target.closest('#new,#pause'))menu(false)});
+$('#stats').onclick=()=>scrollTo({top:scrollY>60?0:$('#players').closest('.card').getBoundingClientRect().top+scrollY-10,behavior:'smooth'});
+addEventListener('resize',()=>{if(S&&pickView().k!==view.k){drawMap();render()}});
 $('#pause').onclick=()=>{S.paused=!S.paused;render()};
 
 function start(data){
