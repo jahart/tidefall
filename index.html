@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071c2b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tidefall">
+<title>Tidefall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a strategy board game, bright pieces on a night sea
+   IDEA a printed sea chart of six isles that rival fleets carve up
+   PICTURE the hex-chart map itself, full width, troop counts on every territory
+   COLOUR deep sea navy ground, surf white coasts, four faction colours (coral, gold, mint, violet)
+   TYPE Lilita One display + Rubik text
+   LAYOUT laptop: title bar, map left with a 330px command panel right; phone: title, map, panel stacked */
+:root{color-scheme:dark;--bg:#071c2b;--sea:#0b3a56;--ink:#eaf4f8;--mute:#9db8c7;--panel:#0d2a3d;--line:#1f4a63;--hot:#ff6b4a}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Rubik,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:18px 28px;padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px));max-width:1440px;margin:auto}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 20px;margin-bottom:14px}
+h1{font:400 clamp(34px,5vw,48px)/1 'Lilita One',Rubik,sans-serif;margin:0;letter-spacing:.01em}
+h1 small{display:block;font:400 15px/1.4 Rubik,sans-serif;color:var(--mute);margin-top:6px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,button{font:500 15px Rubik,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:#4c87a8}
+button:focus-visible,select:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.go{background:var(--hot);border-color:var(--hot);color:#2a0a02;font-weight:700}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
+.board{position:relative;border-radius:16px;overflow:hidden;background:var(--sea);box-shadow:inset 0 0 0 1px var(--line)}
+.board svg{display:block;width:100%;height:auto;touch-action:manipulation}
+#hover{font-size:13px;color:var(--mute);padding:8px 2px 0;min-height:28px}
+.f{cursor:pointer;transition:fill .35s,stroke .35s}
+.ol{fill:none;stroke:transparent;stroke-linejoin:round;pointer-events:none}
+.ol.can{stroke:#fff;stroke-width:1.6;stroke-dasharray:4 3}
+.ol.sel{stroke:#fff;stroke-width:3.2}
+.ol.tgt{stroke:#ff2d2d;stroke-width:3.2}
+.lb{pointer-events:none}
+.lb circle{fill:#071c2b;stroke-width:2.5}
+.lb text{fill:#fff;font:700 11px Rubik,sans-serif;text-anchor:middle;dominant-baseline:central}
+.over{position:absolute;inset:0;display:grid;place-items:center;background:rgba(4,16,26,.72);text-align:center;padding:16px}
+.over b{display:block;font:400 clamp(26px,4vw,40px)/1.1 'Lilita One',sans-serif;margin-bottom:12px}
+.side{display:grid;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{font:700 13px Rubik,sans-serif;color:var(--mute);margin:0 0 8px}
+.share{display:flex;height:12px;border-radius:6px;overflow:hidden;margin-bottom:12px;background:var(--line)}
+.share i{display:block;height:100%;transition:width .4s}
+.who{font:400 22px/1.15 'Lilita One',sans-serif;margin:0 0 8px}
+.steps{display:flex;gap:6px;margin-bottom:10px}
+.steps span{flex:1;text-align:center;font-size:13px;padding:4px 0;border-radius:8px;background:#0a2333;color:var(--mute)}
+.steps span.on{background:var(--c,#fff);color:#071c2b;font-weight:700}
+.msg{margin:0 0 10px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts button{flex:1 1 auto}
+.rng{display:flex;align-items:center;gap:10px;margin:4px 0 10px}
+.rng input{flex:1;accent-color:var(--hot);height:32px}
+.rng b{min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}
+.dice{display:flex;align-items:center;gap:6px;margin-top:12px;min-height:34px;flex-wrap:wrap}
+.die{width:30px;height:30px;border-radius:7px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:4px;background:#fff}
+.die i{width:5px;height:5px;border-radius:50%;background:#071c2b;place-self:center;visibility:hidden}
+.die i.p{visibility:visible}
+.die.a{background:var(--hot)}
+.die.lost{opacity:.35}
+.vs{font-size:13px;color:var(--mute);padding:0 4px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:5px 2px;border-top:1px solid var(--line);white-space:nowrap}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+tr:first-child td{border-top:0}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.dead td{opacity:.4;text-decoration:line-through}
+.st{color:var(--mute);font-size:12px;display:block}
+.cur td:first-child{font-weight:700}
+.log{max-height:190px;overflow:auto;font-size:13px;color:var(--mute);margin:0;padding:0;list-style:none}
+.log li{padding:3px 0;border-top:1px solid #12364b}
+.log li:first-child{color:var(--ink);border:0}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+@media(max-width:960px){.wrap{grid-template-columns:minmax(0,1fr)}.side{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}}
+@media(prefers-reduced-motion:reduce){.f,.share i{transition:none}}
+body{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="band">
+<header>
+  <h1>Tidefall<small>Six isles, rival fleets. Hold an entire isle for bonus troops, sink every rival to win.</small></h1>
+  <div class="ctl">
+    <select id="mode" aria-label="Mode"><option value="play">You play</option><option value="watch">Watch AIs</option></select>
+    <select id="opp" aria-label="AI players"><option value="2">2 AI players</option><option value="3">3 AI players</option></select>
+    <select id="speed" aria-label="AI speed"><option value="slow">Slow</option><option value="normal" selected>Normal</option><option value="fast">Fast</option></select>
+    <button id="pause">Pause</button>
+    <button id="new" class="go">New game</button>
+  </div>
+</header>
+<div class="wrap">
+  <div>
+    <div class="board" id="board"><svg id="map"></svg><div class="over" id="over" hidden><div><b id="overT"></b><button class="go" data-act="new">Play again</button></div></div></div>
+    <div id="hover">Hover or tap a territory to see its name.</div>
+  </div>
+  <div class="side">
+    <div class="card" id="turn"></div>
+    <div class="card"><h2>Fleets</h2><table id="players"></table></div>
+    <div class="card"><h2>Isles and bonuses</h2><table id="isles"></table></div>
+    <div class="card"><h2>Captain's log</h2><ul class="log" id="log"></ul></div>
+  </div>
+</div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const SQ=Math.sqrt(3),HS=14,COLS=26,ROWS=16;
+const COLORS=['#ff6b4a','#f5b82e','#2ec4a0','#a184ff'];
+const ISLES=[{n:'Saltmarch',cx:4,cy:4,rx:3.5,ry:3,k:4},{n:'Gullreach',cx:12.5,cy:3,rx:3.8,ry:2.4,k:4},{n:'Emberkey',cx:21.5,cy:4,rx:3.8,ry:3,k:5},{n:'Brinefold',cx:4.8,cy:11.5,rx:3.8,ry:3,k:5},{n:'Thornholm',cx:13,cy:10.5,rx:3.4,ry:3.2,k:4},{n:'Kestrel',cx:21.5,cy:11.5,rx:3.8,ry:3,k:4}];
+const LANES=[[0,1],[1,2],[0,3],[1,4],[2,5],[3,4],[4,5],[2,4]];
+const PRE=['Ash','Bram','Cor','Dun','Fen','Gale','Hol','Ister','Kel','Lorn','Mar','Nesh','Orr','Pell','Quill','Rook','Sel','Tarn','Ul','Vey','Wick','Yarr','Brack','Crane','Drift','Eel','Flint','Gorse'];
+const SUF=['mouth','haven','by','stead','moor','ness','fell','port','holm','reach','gate','wold','combe','sound'];
+const AIS=[{name:'Admiral Vex',style:'aggressive'},{name:'Warden Oss',style:'cautious'},{name:'Mira Lune',style:'expansionist'},{name:'Captain Tor',style:'aggressive'}];
+const STY={aggressive:{A:1.4,D:.3,R:.6,th:1},cautious:{A:.4,D:1.2,R:.6,th:1.7},expansionist:{A:.7,D:.5,R:1.6,th:1.25}};
+const DEL={slow:650,normal:300,fast:60};
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+let M,S,G=0;
+
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(a,R=Math.random){for(let i=a.length-1;i>0;i--){const j=R()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function nb(c,r){const o=r&1;return[[c+1,r],[c+o,r+1],[c+o-1,r+1],[c-1,r],[c+o-1,r-1],[c+o,r-1]]}
+
+function buildMap(seed){
+  const R=rng(seed),p1=R()*6.3,p2=R()*6.3,cells=[];
+  const at=(c,r)=>c<0||r<0||c>=COLS||r>=ROWS?null:cells[r*COLS+c];
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const gx=c+.5*(r&1),gy=r;let isle=-1,best=9;
+    ISLES.forEach((I,i)=>{const d=Math.hypot((gx-I.cx)/I.rx,(gy-I.cy)/I.ry);const n=.12*Math.sin(gx*1.3+p1)+.1*Math.sin(gy*1.7+gx*.7+p2)+.06*(R()-.5);if(d<1+n&&d<best){best=d;isle=i}});
+    cells.push({c,r,x:HS*SQ*(c+.5*(r&1))+HS*SQ/2+6,y:HS*1.5*r+HS+6,isle,t:-1});
+  }
+  const drop=cells.filter(x=>x.isle>=0&&nb(x.c,x.r).some(([c,r])=>{const y=at(c,r);return y&&y.isle>=0&&y.isle!==x.isle}));
+  drop.forEach(x=>x.isle=-1);
+  ISLES.forEach((I,i)=>{ // keep largest component
+    const seen=new Set();let big=[];
+    for(const x of cells){if(x.isle!==i||seen.has(x))continue;const comp=[x];seen.add(x);for(let k=0;k<comp.length;k++)for(const[c,r]of nb(comp[k].c,comp[k].r)){const y=at(c,r);if(y&&y.isle===i&&!seen.has(y)){seen.add(y);comp.push(y)}}if(comp.length>big.length)big=comp}
+    const keep=new Set(big);cells.forEach(x=>{if(x.isle===i&&!keep.has(x))x.isle=-1});
+  });
+  const terr=[],regions=[],names=shuffle([...PRE],R);
+  ISLES.forEach((I,i)=>{
+    const ic=cells.filter(x=>x.isle===i),seeds=[ic[R()*ic.length|0]];
+    while(seeds.length<I.k){let bc=null,bd=-1;for(const x of ic){const d=Math.min(...seeds.map(s=>Math.hypot(s.x-x.x,s.y-x.y)));if(d>bd){bd=d;bc=x}}seeds.push(bc)}
+    const ids=seeds.map(s=>{const id=terr.length;terr.push({id,region:i,cells:[],adj:new Set(),name:names[id]+SUF[R()*SUF.length|0]});s.t=id;return id});
+    let q=[...seeds];
+    while(q.length){const nq=[];for(const x of q)for(const[c,r]of nb(x.c,x.r)){const y=at(c,r);if(y&&y.isle===i&&y.t<0){y.t=x.t;nq.push(y)}}q=nq}
+    regions.push({name:I.n,terr:ids,lanes:0});
+  });
+  cells.forEach(x=>{if(x.t<0)return;terr[x.t].cells.push(x);for(const[c,r]of nb(x.c,x.r)){const y=at(c,r);if(y&&y.t>=0&&y.t!==x.t)terr[x.t].adj.add(y.t)}});
+  terr.forEach(t=>{const mx=t.cells.reduce((s,c)=>s+c.x,0)/t.cells.length,my=t.cells.reduce((s,c)=>s+c.y,0)/t.cells.length;let b=t.cells[0],bd=1e9;for(const c of t.cells){const d=Math.hypot(c.x-mx,c.y-my);if(d<bd){bd=d;b=c}}t.lx=b.x;t.ly=b.y});
+  const lanes=LANES.map(([a,b])=>{let best=null,bd=1e9;for(const x of cells)if(x.isle===a)for(const y of cells)if(y.isle===b){const d=Math.hypot(x.x-y.x,x.y-y.y);if(d<bd){bd=d;best=[x,y]}}
+    terr[best[0].t].adj.add(best[1].t);terr[best[1].t].adj.add(best[0].t);regions[a].lanes++;regions[b].lanes++;return best});
+  regions.forEach(g=>g.bonus=g.terr.length-2+(g.lanes>2?1:0));
+  return{cells,terr,regions,lanes,at,W:HS*SQ*(COLS+.5)+12,H:HS*1.5*(ROWS-1)+HS*2+12};
+}
+
+function corner(x,y,i,s=HS){const a=Math.PI/180*(60*i-30);return(x+s*Math.cos(a)).toFixed(1)+','+(y+s*Math.sin(a)).toFixed(1)}
+function hexD(x,y,s=HS){let d='';for(let i=0;i<6;i++)d+=(i?'L':'M')+corner(x,y,i,s);return d+'Z'}
+
+function drawMap(){
+  const{cells,terr,lanes,at,W,H}=M;let water='',shadow='',inner='',coast='';const ol=terr.map(()=>''),fills=terr.map(()=>'');
+  for(const x of cells){
+    if(x.t<0){water+=hexD(x.x,x.y,HS-1.5);continue}
+    shadow+=hexD(x.x+2,x.y+4,HS+.5);fills[x.t]+=hexD(x.x,x.y,HS+.4);
+    nb(x.c,x.r).forEach(([c,r],k)=>{const y=at(c,r),seg='M'+corner(x.x,x.y,k)+'L'+corner(x.x,x.y,(k+1)%6);
+      if(!y||y.t<0){coast+=seg;ol[x.t]+=seg}else if(y.t!==x.t){ol[x.t]+=seg;if(x.t<y.t)inner+=seg}});
+  }
+  const lane=lanes.map(([a,b])=>{const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=b.y-a.y,dy=a.x-b.x,l=Math.hypot(dx,dy)||1;return`M${a.x},${a.y}Q${mx+dx/l*14},${my+dy/l*14} ${b.x},${b.y}`}).join('');
+  $('#map').setAttribute('viewBox',`0 0 ${W.toFixed(0)} ${H.toFixed(0)}`);
+  $('#map').innerHTML=`<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e4566"/><stop offset="1" stop-color="#082e46"/></linearGradient></defs>
+  <rect width="100%" height="100%" fill="url(#sg)"/>
+  <path d="${water}" fill="none" stroke="rgba(255,255,255,.05)"/>
+  <path d="${lane}" fill="none" stroke="rgba(234,244,248,.55)" stroke-width="2.2" stroke-dasharray="5 5" stroke-linecap="round"/>
+  <path d="${shadow}" fill="rgba(0,12,24,.4)"/>
+  ${fills.map((d,i)=>`<path class="f" data-t="${i}" d="${d}" stroke-width=".8"/>`).join('')}
+  <path d="${inner}" fill="none" stroke="rgba(7,28,43,.55)" stroke-width="1.4" pointer-events="none"/>
+  <path d="${coast}" fill="none" stroke="#e8f6ff" stroke-width="2.4" stroke-linecap="round" pointer-events="none"/>
+  ${ol.map((d,i)=>`<path class="ol" id="ol${i}" d="${d}" stroke-linecap="round"/>`).join('')}
+  ${terr.map((t,i)=>`<g class="lb" transform="translate(${t.lx},${t.ly})"><circle id="lc${i}" r="10"/><text id="lt${i}"></text></g>`).join('')}`;
+}
+
+/* ---------- rules ---------- */
+const P=()=>S.players;
+const owned=p=>S.owner.map((o,i)=>o===p?i:-1).filter(i=>i>=0);
+const enemyN=t=>[...M.terr[t].adj].filter(e=>S.owner[e]!==S.owner[t]);
+const human=()=>S&&!P()[S.cur].ai&&S.phase!=='over';
+const regFrac=(r,p)=>{const ts=M.regions[r].terr;return ts.filter(t=>S.owner[t]===p).length/ts.length};
+const heldRegions=p=>M.regions.filter(g=>g.terr.every(t=>S.owner[t]===p));
+function income(p){return Math.max(3,Math.floor(owned(p).length/3))+heldRegions(p).reduce((s,g)=>s+g.bonus,0)+P()[p].spoils}
+function log(txt,p=S.cur){S.log.unshift({txt,p});S.log.length=Math.min(S.log.length,80)}
+const tn=t=>M.terr[t].name;
+
+function newGame(){
+  G++;const n=+$('#opp').value,watch=$('#mode').value==='watch',seed=Math.random()*1e9|0;
+  M=buildMap(seed);drawMap();
+  const players=[];if(!watch)players.push({name:'You',ai:false,style:'human'});
+  AIS.slice(0,n).forEach(a=>players.push({...a,ai:true}));
+  players.forEach((p,i)=>Object.assign(p,{color:COLORS[i],alive:true,spoils:0}));
+  const T=M.terr.length;
+  S={seed,players,owner:Array(T),troops:Array(T).fill(1),cur:0,phase:'reinforce',pool:0,sel:-1,tgt:-1,move:null,amt:1,dice:null,log:[],turn:1,captured:false,paused:false,watch,n};
+  shuffle([...Array(T).keys()]).forEach((t,i)=>S.owner[t]=i%players.length);
+  const extra=Math.round(T*1.6/players.length)+4;
+  players.forEach((p,i)=>{for(let k=0;k<extra;k++){const own=owned(i),b=own.filter(t=>enemyN(t).length),pk=b.length?b:own;S.troops[pk[Math.random()*pk.length|0]]++}});
+  log('The fleets set sail.',0);startTurn(0);
+}
+
+function startTurn(p){
+  if(p<=S.cur&&S.log.length>1)S.turn++;
+  Object.assign(S,{cur:p,phase:'reinforce',sel:-1,tgt:-1,move:null,captured:false,dice:null});
+  S.pool=income(p);P()[p].spoils=0;log(`${P()[p].name} musters ${S.pool} troops.`);render();
+  if(P()[p].ai)runAI(G);
+}
+function endTurn(){
+  if(S.phase==='over')return;
+  if(S.captured)P()[S.cur].spoils=2;
+  let n=S.cur;do n=(n+1)%P().length;while(!P()[n].alive);startTurn(n);
+}
+function battle(a,d){
+  const na=Math.min(3,S.troops[a]-1),nd=Math.min(2,S.troops[d]),roll=k=>Array.from({length:k},()=>1+Math.random()*6|0).sort((x,y)=>y-x);
+  const ad=roll(na),dd=roll(nd);let la=0,ld=0;
+  for(let i=0;i<Math.min(na,nd);i++)ad[i]>dd[i]?ld++:la++;
+  S.troops[a]-=la;S.troops[d]-=ld;S.dice={ad,dd,la,ld};
+  if(S.troops[d]>0)return false;
+  const loser=S.owner[d];S.owner[d]=S.owner[a];S.captured=true;
+  S.move={a,d,min:Math.min(na,S.troops[a]-1),max:S.troops[a]-1};S.amt=S.move.max;
+  log(`${P()[S.cur].name} takes ${tn(d)} from ${P()[loser].name}.`);
+  if(!owned(loser).length){P()[loser].alive=false;log(`${P()[loser].name} has been sunk.`)}
+  if(P().filter(x=>x.alive).length===1){doMove(S.move.max);S.phase='over';log(`${P()[S.cur].name} rules the isles.`)}
+  return true;
+}
+function doMove(k){const m=S.move;S.troops[m.a]-=k;S.troops[m.d]+=k;S.move=null;S.sel=S.troops[m.d]>1?m.d:-1;S.tgt=-1}
+
+/* ---------- AI ---------- */
+function aiPlace(p,style){
+  const st=STY[style];let best=-1,bs=-1e9;
+  for(const t of owned(p)){const en=enemyN(t);if(!en.length)continue;
+    const opp=Math.max(...en.map(e=>S.troops[t]-S.troops[e])),thr=en.reduce((s,e)=>s+S.troops[e],0)-S.troops[t];
+    const reg=Math.max(...en.map(e=>M.terr[e].region===M.terr[t].region?regFrac(M.terr[e].region,p):0));
+    const sc=st.A*opp+st.D*thr+st.R*reg*6+Math.random()*.5;if(sc>bs){bs=sc;best=t}}
+  return best<0?owned(p)[0]:best;
+}
+function aiPickAttack(p){
+  const st=STY[P()[p].style];let best=null,bs=-1e9;
+  for(const t of owned(p)){if(S.troops[t]<3&&!(S.troops[t]===2&&st.th<1.1))continue;
+    for(const e of enemyN(t)){const a=S.troops[t]-1,d=S.troops[e];if(a<d*st.th+.5&&!(a>=3&&d===1))continue;
+      const g=M.terr[e].region,fr=regFrac(g,p),done=M.regions[g].terr.filter(x=>S.owner[x]!==p).length===1;
+      const sc=(a-d)+st.R*fr*4+(done?5:0)+(owned(S.owner[e]).length<=2?4:0);if(sc>bs){bs=sc;best=[t,e]}}}
+  return best;
+}
+function aiFortify(p){
+  const own=owned(p),dist={};let q=own.filter(t=>enemyN(t).length);q.forEach(t=>dist[t]=0);
+  while(q.length){const nq=[];for(const t of q)for(const e of M.terr[t].adj)if(S.owner[e]===p&&dist[e]===undefined){dist[e]=dist[t]+1;nq.push(e)}q=nq}
+  const src=own.filter(t=>dist[t]>0&&S.troops[t]>1).sort((a,b)=>S.troops[b]-S.troops[a])[0];
+  if(src===undefined)return null;
+  const to=[...M.terr[src].adj].filter(e=>S.owner[e]===p).sort((a,b)=>(dist[a]??99)-(dist[b]??99))[0];
+  return to===undefined?null:[src,to,S.troops[src]-1];
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function tick(g,f=1){await sleep(DEL[$('#speed').value]*f);while(S.paused&&g===G)await sleep(150);return g===G}
+async function runAI(g){
+  const p=S.cur,me=P()[p],st=STY[me.style];
+  if(!await tick(g,.6))return;
+  while(S.phase==='reinforce'&&S.pool>0){const t=aiPlace(p,me.style),k=Math.max(1,Math.ceil(S.pool/3));S.troops[t]+=k;S.pool-=k;S.sel=t;render();if(!await tick(g,.6))return}
+  if(S.phase==='reinforce'){S.phase='attack';S.sel=-1;render()}
+  let n=0;
+  while(S.phase==='attack'&&n<80){
+    const at=aiPickAttack(p);if(!at)break;[S.sel,S.tgt]=at;render();if(!await tick(g,.7))return;
+    while(n++<80){if(battle(at[0],at[1])){if(S.move){const m=S.move;doMove(!enemyN(m.a).length?m.max:!enemyN(m.d).length?m.min:Math.max(m.min,Math.round(m.max*.66)))}render();break}
+      render();if(S.troops[at[0]]<2||S.troops[at[0]]-1<S.troops[at[1]]*st.th*.7)break;if(!await tick(g,.45))return}
+    if(S.phase==='over')return render();
+    S.sel=S.tgt=-1;if(!await tick(g,.5))return;
+  }
+  if(S.phase==='attack'){S.phase='fortify';S.sel=S.tgt=-1;render();if(!await tick(g,.5))return}
+  const f=aiFortify(p);if(f){S.troops[f[0]]-=f[2];S.troops[f[1]]+=f[2];[S.sel,S.tgt]=[f[0],f[1]];log(`${me.name} moves ${f[2]} from ${tn(f[0])} to ${tn(f[1])}.`);render();if(!await tick(g))return}
+  endTurn();
+}
+
+/* ---------- human ---------- */
+function clickT(t,shift){
+  if(!human())return;const me=S.cur,mine=S.owner[t]===me;
+  if(S.phase==='reinforce'){if(mine&&S.pool>0){const k=shift?S.pool:1;S.troops[t]+=k;S.pool-=k;S.sel=t;if(!S.pool){S.phase='attack';S.sel=-1}}return render()}
+  if(S.move)return;
+  if(S.phase==='attack'){if(mine){S.sel=S.troops[t]>1&&enemyN(t).length?t:-1;S.tgt=-1}else if(S.sel>=0&&M.terr[S.sel].adj.has(t))S.tgt=t;return render()}
+  if(S.phase==='fortify'&&mine){if(S.sel>=0&&S.sel!==t&&M.terr[S.sel].adj.has(t)){S.tgt=t;S.amt=S.troops[S.sel]-1}else{S.sel=S.troops[t]>1?t:-1;S.tgt=-1}render()}
+}
+function act(a){
+  if(a==='new')return newGame();
+  if(!human())return;
+  if(a==='rest'&&S.sel>=0){S.troops[S.sel]+=S.pool;S.pool=0;S.phase='attack';S.sel=-1}
+  if(a==='auto'){while(S.pool>0){S.troops[aiPlace(S.cur,'expansionist')]++;S.pool--}S.phase='attack';S.sel=-1}
+  if(a==='roll'||a==='blitz'){const[s,d]=[S.sel,S.tgt];do{if(battle(s,d))break}while(a==='blitz'&&S.troops[s]>1);if(!S.move&&S.phase!=='over'&&S.troops[s]<2){S.sel=S.tgt=-1}}
+  if(a==='moveIn'&&S.move)doMove(S.amt);
+  if(a==='cancel'){S.sel=S.tgt=-1}
+  if(a==='endAtk'){S.phase='fortify';S.sel=S.tgt=-1;S.dice=null}
+  if(a==='fortify'&&S.sel>=0&&S.tgt>=0){S.troops[S.sel]-=S.amt;S.troops[S.tgt]+=S.amt;log(`You move ${S.amt} from ${tn(S.sel)} to ${tn(S.tgt)}.`);return endTurn()}
+  if(a==='endTurn')return endTurn();
+  render();
+}
+
+/* ---------- render ---------- */
+function dieH(v,cls){return`<span class="die ${cls}">${[...Array(9)].map((_,i)=>`<i class="${PIPS[v].includes(i)?'p':''}"></i>`).join('')}</span>`}
+const SAVE='tidefall.save';
+function save(){try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){/* storage blocked: game just won't persist */}}
+function load(){try{return JSON.parse(localStorage.getItem(SAVE))}catch(e){return null}}
+function render(){
+  save();
+  const cur=P()[S.cur],me=human();
+  M.terr.forEach((t,i)=>{const c=P()[S.owner[i]].color,f=document.querySelector(`.f[data-t="${i}"]`);f.style.fill=c;f.style.stroke=c;
+    $('#lc'+i).style.stroke=c;$('#lt'+i).textContent=S.troops[i];
+    let k='';if(i===S.sel)k='sel';else if(i===S.tgt)k='tgt';
+    else if(me&&S.sel>=0&&!S.move&&M.terr[S.sel].adj.has(i)&&((S.phase==='attack'&&S.owner[i]!==S.cur)||(S.phase==='fortify'&&S.owner[i]===S.cur&&S.tgt<0)))k='can';
+    $('#ol'+i).setAttribute('class','ol '+k)});
+  const T=M.terr.length;
+  let h=`<div class="share">${P().map((p,i)=>`<i style="width:${owned(i).length/T*100}%;background:${p.color}"></i>`).join('')}</div>`;
+  h+=`<p class="who" style="color:${cur.color}">${S.phase==='over'?cur.name+' wins':cur.ai?cur.name:'Your move'}</p>`;
+  h+=`<div class="steps" style="--c:${cur.color}">${['reinforce','attack','fortify'].map(s=>`<span class="${S.phase===s?'on':''}">${s[0].toUpperCase()+s.slice(1)}</span>`).join('')}</div>`;
+  let m='',b='';
+  if(S.phase==='over')m=`Turn ${S.turn}. The war is over.`,b=`<button class="go" data-act="new">New game</button>`;
+  else if(!me)m=`Turn ${S.turn}. ${cur.name} (${cur.style}) is ${S.phase==='reinforce'?`placing ${S.pool} troops`:S.phase==='attack'?'on the attack':'regrouping'}.`;
+  else if(S.phase==='reinforce'){m=`Place <b>${S.pool}</b> troops. Tap your territory to add one.`;b=(S.sel>=0?`<button data-act="rest">All on ${tn(S.sel)}</button>`:'')+`<button data-act="auto">Auto-place</button>`}
+  else if(S.move){m=`You took <b>${tn(S.move.d)}</b>. Move troops in:`;b=`<div class="rng" style="flex-basis:100%"><input id="amt" type="range" min="${S.move.min}" max="${S.move.max}" value="${S.amt}"><b id="amtV">${S.amt}</b></div><button class="go" data-act="moveIn">Move in</button>`}
+  else if(S.phase==='attack'){
+    if(S.sel<0)m='Pick your territory with 2 or more troops, then an enemy beside it. Dashed lines are sea lanes.';
+    else if(S.tgt<0)m=`Attacking from <b>${tn(S.sel)}</b> (${S.troops[S.sel]}). Pick a dashed neighbour.`;
+    else{m=`<b>${tn(S.sel)}</b> ${S.troops[S.sel]} against <b>${tn(S.tgt)}</b> ${S.troops[S.tgt]}`;b=`<button class="go" data-act="roll">Roll</button><button data-act="blitz">Blitz</button><button data-act="cancel">Cancel</button>`}
+    b+=`<button data-act="endAtk">End attacks</button>`}
+  else{
+    if(S.sel>=0&&S.tgt>=0){m=`Move from <b>${tn(S.sel)}</b> to <b>${tn(S.tgt)}</b>:`;b=`<div class="rng" style="flex-basis:100%"><input id="amt" type="range" min="1" max="${S.troops[S.sel]-1}" value="${S.amt}"><b id="amtV">${S.amt}</b></div><button class="go" data-act="fortify">Move and end turn</button>`}
+    else m=S.sel>=0?`Moving from <b>${tn(S.sel)}</b>. Pick a neighbour you hold.`:'Optionally move troops once between neighbouring territories you hold.';
+    b+=`<button data-act="endTurn">End turn</button>`}
+  h+=`<p class="msg">${m}</p><div class="acts">${b}</div>`;
+  if(S.dice){const d=S.dice;h+=`<div class="dice">${d.ad.map((v,i)=>dieH(v,'a'+(i<d.dd.length&&v<=d.dd[i]?' lost':''))).join('')}<span class="vs">vs</span>${d.dd.map((v,i)=>dieH(v,i<d.ad.length&&d.ad[i]>v?'lost':'')).join('')}<span class="vs">−${d.la} / −${d.ld}</span></div>`}
+  if(S.captured&&S.phase!=='over'&&me)h+=`<p class="hint">You captured a territory: +2 troops next turn.</p>`;
+  $('#turn').innerHTML=h;
+  $('#players').innerHTML=P().map((p,i)=>{const o=owned(i);return`<tr class="${p.alive?'':'dead'} ${i===S.cur?'cur':''}"><td><span class="sw" style="background:${p.color}"></span>${p.name}<span class="st">${p.ai?p.style:'human'}</span></td><td class="n">${o.length} land</td><td class="n">${o.reduce((s,t)=>s+S.troops[t],0)} troops</td></tr>`}).join('');
+  $('#isles').innerHTML=M.regions.map((g,i)=>{const own=g.terr.every(t=>S.owner[t]===S.owner[g.terr[0]])?P()[S.owner[g.terr[0]]]:null;return`<tr><td>${g.name}</td><td class="n">${g.terr.length} lands</td><td class="n">+${g.bonus}</td><td class="n">${own?`<span class="sw" style="background:${own.color};margin:0"></span>`:'<span class="st">split</span>'}</td></tr>`}).join('');
+  $('#log').innerHTML=S.log.slice(0,40).map(l=>`<li><span class="sw" style="background:${P()[l.p]?.color||'#fff'}"></span>${l.txt}</li>`).join('');
+  $('#over').hidden=S.phase!=='over';$('#overT').textContent=S.phase==='over'?`${cur.name==='You'?'You rule':cur.name+' rules'} the isles`:'';
+  $('#pause').textContent=S.paused?'Resume':'Pause';
+}
+
+/* ---------- wiring ---------- */
+$('#map').addEventListener('click',e=>{const f=e.target.closest('[data-t]');if(f)clickT(+f.dataset.t,e.shiftKey)});
+$('#map').addEventListener('pointermove',e=>{const f=e.target.closest('[data-t]');if(!f)return;const t=+f.dataset.t,g=M.regions[M.terr[t].region];$('#hover').textContent=`${tn(t)}, on ${g.name} (+${g.bonus} if held). ${P()[S.owner[t]].name==='You'?'Yours':'Held by '+P()[S.owner[t]].name}, ${S.troops[t]} troops.`});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(b.dataset.act)});
+document.addEventListener('input',e=>{if(e.target.id==='amt'){S.amt=+e.target.value;$('#amtV').textContent=S.amt}});
+$('#new').onclick=newGame;
+$('#pause').onclick=()=>{S.paused=!S.paused;render()};
+
+function start(data){
+  if(data&&data.seed&&data.owner){S=data;$('#mode').value=S.watch?'watch':'play';$('#opp').value=String(S.n||2);M=buildMap(S.seed);drawMap();render();if(P()[S.cur].ai&&S.phase!=='over')runAI(++G)}
+  else newGame();
+}
+start(load());
+}
+</script>
+</body>
+</html>
